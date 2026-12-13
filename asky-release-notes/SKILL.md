@@ -11,7 +11,6 @@ Release notes for the Ask-Y platform: draft them as soon as the release head is 
 
 - Always use **Windows paths** (`C:\`) and **Windows commands** (bash shell with forward slashes for git commands is fine)
 - **Never run build or compile commands** — the user has explicitly asked not to
-- The user will provide highlights and feedback — **always ask before writing the final notes**
 - Release notes follow a specific format — match the style of the most recent existing release notes exactly
 
 ## REPOSITORY LOCATIONS
