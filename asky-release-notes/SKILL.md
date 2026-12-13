@@ -40,31 +40,30 @@ Read the latest one to get:
 
 ## STEP 2: Find the Last Merge Date
 
-For each repo, find the most recent "Merge branch 'stage'" commit on the target branch: the previous release. Its date is where the changelog starts; it ends at the stage head being promoted.
+For each repo, the previous release is the last release-PR merge on the target branch (from a `release/` or `relmgr/` branch); cross-check with Step 1's notes file. The changelog runs from it to the frozen release PR's head sha.
 
 ```bash
 # For each repo, find merge commits on the target branch
-cd <REPO_PATH> && git log <TARGET_BRANCH> --oneline --date=short --pretty=format:"%h %ad %s" -50
+cd <REPO_PATH> && git log <TARGET_BRANCH> --first-parent --merges --oneline --date=short --pretty=format:"%h %ad %s" -20
 ```
 
 Where `<TARGET_BRANCH>` is `master` for jamback/prismfront and `main` for asky-lib.
 
-Look for lines containing "Merge branch 'stage'" or "Merge branch 'stage' into".
 
 ## STEP 3: Collect All Changes
 
-For each repo, get the full commit log on the `stage` branch since the last merge date. Run all three repos in parallel:
+For each repo, get the commit log from the previous release merge to the release head. Run all three repos in parallel:
 
 ```bash
 # All commits (for detail)
-cd <REPO_PATH> && git log stage --since="<START_DATE>" --date=short --pretty=format:"%h %ad %s"
+cd <REPO_PATH> && git log <PREV_RELEASE_MERGE>..<RELEASE_HEAD_SHA> --date=short --pretty=format:"%h %ad %s"
 
 # PR merges only (for structure)
-cd <REPO_PATH> && git log stage --since="<START_DATE>" --merges --oneline --date=short --pretty=format:"%h %ad %s"
+cd <REPO_PATH> && git log <PREV_RELEASE_MERGE>..<RELEASE_HEAD_SHA> --merges --oneline --date=short --pretty=format:"%h %ad %s"
 
 # Count totals
-git log stage --since="<START_DATE>" --oneline | wc -l
-git log stage --since="<START_DATE>" --merges --grep="Merge pull request" --oneline | wc -l
+git log <PREV_RELEASE_MERGE>..<RELEASE_HEAD_SHA> --oneline | wc -l
+git log <PREV_RELEASE_MERGE>..<RELEASE_HEAD_SHA> --merges --grep="Merge pull request" --oneline | wc -l
 ```
 
 ## STEP 4: Read Checked-In Documentation
@@ -168,19 +167,19 @@ For the detailed commit-by-commit changelog, see `v{VERSION}_full_changelog.md`.
 - **Bug Fixes**: Simple bullet list, each starting with "Fixed". No need to explain the root cause.
 - **Technical Updates**: Internal changes relevant to developers. Group by Dependencies, Architecture, and RiffML.
 - **Tone**: Professional but approachable. Describe what the feature does for the user, not just what was coded.
-- **Naming**: Use the product terminology the user confirms. When you see renames in git history (e.g., "X" renamed to "Y"), always use the newest name.
-- **Infrastructure features**: If the user says something is infra-only, mention it but note it's laying groundwork for the next version.
+- **Naming**: Use the newest product name (renames in git history win).
+- **Infrastructure features**: Infra-only items (from Step 6): mention them as groundwork for the next version.
 
 ## STEP 8: Write the Slack Announcement
 
-After the release notes are approved, write a short, friendly Slack message:
+After the release owner's reader has checked the notes, write a short, friendly Slack message:
 
 ### Slack Message Guidelines
 
 - Start with a greeting and the version announcement with a celebration emoji
 - **Bold** feature names as section headers
 - Keep descriptions to 1-2 sentences each — much shorter than the release notes
-- Include any **team shoutouts** the user requested
+- Include the **credits** from Step 6
 - For infra-only features, phrase as "coming in v{NEXT}" or "ready for the next version"
 - End with total stats (commits, PRs) and a rocket emoji
 - Tone: friendly, celebratory, concise — this is a team chat, not a formal document
@@ -209,4 +208,4 @@ Plus: {quick list of smaller improvements}.
 ## VERSION NUMBERING
 
 - Major features (new agent framework, new UI paradigm) → bump minor version (e.g., 2.3 → 2.4)
-- The user will confirm the version number, but default to incrementing the minor version by 0.1
+- Default to the next minor version (+0.1); the reader checks it.
