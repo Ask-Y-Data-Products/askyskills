@@ -1,17 +1,16 @@
 ---
 name: asky-release-notes
-description: "Write release notes for Ask-Y platform after a stage-to-master merge. Researches git history across all repos, identifies the previous version, collects all PRs and commits, reads checked-in docs, asks the user for highlights, then writes structured release notes and a Slack announcement. Triggers on: release notes, write release notes, version notes, changelog, new version, what changed."
+description: "Write release notes for the Ask-Y release head as soon as it is frozen (the open stage-to-master PR); publish when it merges. Researches git history across all repos, collects all PRs and commits, reads checked-in docs, drafts highlights, then writes structured release notes and a Slack announcement. Triggers on: release notes, write release notes, version notes, changelog, new version, what changed."
 ---
 
 # Ask-Y Release Notes Skill
 
-Automates the full release notes workflow for the Ask-Y data analytics platform after a stage-to-master (or stage-to-main) merge.
+Release notes for the Ask-Y platform: draft them as soon as the release head is frozen; publish when it merges.
 
 ## IMPORTANT NOTES
 
 - Always use **Windows paths** (`C:\`) and **Windows commands** (bash shell with forward slashes for git commands is fine)
 - **Never run build or compile commands** — the user has explicitly asked not to
-- The user will provide highlights and feedback — **always ask before writing the final notes**
 - Release notes follow a specific format — match the style of the most recent existing release notes exactly
 
 ## REPOSITORY LOCATIONS
@@ -41,31 +40,30 @@ Read the latest one to get:
 
 ## STEP 2: Find the Last Merge Date
 
-For each repo, find the two most recent "Merge branch 'stage'" commits on the target branch. The date of the second-most-recent merge is where the new changelog starts.
+For each repo, the previous release is the last release-PR merge on the target branch (from a `release/` or `relmgr/` branch); cross-check with Step 1's notes file. The changelog runs from it to the frozen release PR's head sha.
 
 ```bash
 # For each repo, find merge commits on the target branch
-cd <REPO_PATH> && git log <TARGET_BRANCH> --oneline --date=short --pretty=format:"%h %ad %s" -50
+cd <REPO_PATH> && git log <TARGET_BRANCH> --first-parent --merges --oneline --date=short --pretty=format:"%h %ad %s" -20
 ```
 
 Where `<TARGET_BRANCH>` is `master` for jamback/prismfront and `main` for asky-lib.
 
-Look for lines containing "Merge branch 'stage'" or "Merge branch 'stage' into". The most recent one is the current release merge. The one before it is the previous release — use that date as the changelog start.
 
 ## STEP 3: Collect All Changes
 
-For each repo, get the full commit log on the `stage` branch since the last merge date. Run all three repos in parallel:
+For each repo, get the commit log from the previous release merge to the release head. Run all three repos in parallel:
 
 ```bash
 # All commits (for detail)
-cd <REPO_PATH> && git log stage --since="<START_DATE>" --date=short --pretty=format:"%h %ad %s"
+cd <REPO_PATH> && git log <PREV_RELEASE_MERGE>..<RELEASE_HEAD_SHA> --date=short --pretty=format:"%h %ad %s"
 
 # PR merges only (for structure)
-cd <REPO_PATH> && git log stage --since="<START_DATE>" --merges --oneline --date=short --pretty=format:"%h %ad %s"
+cd <REPO_PATH> && git log <PREV_RELEASE_MERGE>..<RELEASE_HEAD_SHA> --merges --oneline --date=short --pretty=format:"%h %ad %s"
 
 # Count totals
-git log stage --since="<START_DATE>" --oneline | wc -l
-git log stage --since="<START_DATE>" --merges --grep="Merge pull request" --oneline | wc -l
+git log <PREV_RELEASE_MERGE>..<RELEASE_HEAD_SHA> --oneline | wc -l
+git log <PREV_RELEASE_MERGE>..<RELEASE_HEAD_SHA> --merges --grep="Merge pull request" --oneline | wc -l
 ```
 
 ## STEP 4: Read Checked-In Documentation
@@ -105,22 +103,9 @@ Create `v{VERSION}_full_changelog.md` in the jamback repo root with all commits 
 ...
 ```
 
-## STEP 6: Ask the User for Highlights and Feedback
+## STEP 6: Draft the Highlights
 
-**This step is mandatory — do not skip it.**
-
-Before writing the release notes, present the user with:
-
-1. A summary of the major feature areas you identified from the git research
-2. The proposed version number
-3. Ask them:
-   - What are the **key highlights** they want to emphasize?
-   - Any features that should be **called out or downplayed**?
-   - Any **team members to congratulate** in the Slack message?
-   - Any features that are **infrastructure only** (not user-facing yet)?
-   - Any **corrections** to your understanding of the changes?
-
-Wait for their response before proceeding to Step 7.
+Draft the key highlights, the version number, the people to credit (from git authorship) and the infrastructure-only items from the epics and the PR list. The release owner's reader checks them; the CTO reads the final page. Do not wait on a person.
 
 ## STEP 7: Write the Release Notes
 
@@ -182,19 +167,19 @@ For the detailed commit-by-commit changelog, see `v{VERSION}_full_changelog.md`.
 - **Bug Fixes**: Simple bullet list, each starting with "Fixed". No need to explain the root cause.
 - **Technical Updates**: Internal changes relevant to developers. Group by Dependencies, Architecture, and RiffML.
 - **Tone**: Professional but approachable. Describe what the feature does for the user, not just what was coded.
-- **Naming**: Use the product terminology the user confirms. When you see renames in git history (e.g., "X" renamed to "Y"), always use the newest name.
-- **Infrastructure features**: If the user says something is infra-only, mention it but note it's laying groundwork for the next version.
+- **Naming**: Use the newest product name (renames in git history win).
+- **Infrastructure features**: Infra-only items (from Step 6): mention them as groundwork for the next version.
 
 ## STEP 8: Write the Slack Announcement
 
-After the release notes are approved, write a short, friendly Slack message:
+After the release owner's reader has checked the notes, write a short, friendly Slack message:
 
 ### Slack Message Guidelines
 
 - Start with a greeting and the version announcement with a celebration emoji
 - **Bold** feature names as section headers
 - Keep descriptions to 1-2 sentences each — much shorter than the release notes
-- Include any **team shoutouts** the user requested
+- Include the **credits** from Step 6
 - For infra-only features, phrase as "coming in v{NEXT}" or "ready for the next version"
 - End with total stats (commits, PRs) and a rocket emoji
 - Tone: friendly, celebratory, concise — this is a team chat, not a formal document
@@ -223,4 +208,4 @@ Plus: {quick list of smaller improvements}.
 ## VERSION NUMBERING
 
 - Major features (new agent framework, new UI paradigm) → bump minor version (e.g., 2.3 → 2.4)
-- The user will confirm the version number, but default to incrementing the minor version by 0.1
+- Default to the next minor version (+0.1); the reader checks it.
